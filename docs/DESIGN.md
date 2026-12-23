@@ -12,6 +12,8 @@
 - [x] Skins / Schweif-Farben freischalten
 - [x] Mehrere Welten mit Ansage, generative Musik
 - [x] Welten mit eigener Spielregel (Meteoriten, Schwarze Löcher)
+- [x] Grind-Schleife: Shards ✦ pro Runde, Shop (Schiffe + Planeten-Designs), 3 Tagesmissionen, Tages-Streak, "X bis zum Rekord" und Fortschrittsbalken zum nächsten Shop-Ziel
+- [x] 9 Welten (Erde → Saturn), erwachsener, dunkler Look; jedes Schiff mit eigenem Schweif
 - [ ] Echte, komponierte Musik
 - [ ] Kurze Gameplay-Clips (Replay-Export) für TikTok/Shorts
 - [ ] Spieler-Tests mit echten Menschen (das Wichtigste!)
