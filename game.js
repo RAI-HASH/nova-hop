@@ -30,6 +30,31 @@ const pad2 = n => String(n).padStart(2, '0');
 function todayStr() { const d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
 const bestKey = mode => mode === 'daily' ? 'novahop.best.' + todayStr() : 'novahop.best';
 
+// ---------- Skins (werden mit dem höchsten je erreichten Score freigeschaltet) ----------
+const SKINS = [
+  { id: 'comet',   name: 'Comet',   need: 0,   hue: 200 },
+  { id: 'ember',   name: 'Ember',   need: 15,  hue: 22 },
+  { id: 'mint',    name: 'Mint',    need: 30,  hue: 150 },
+  { id: 'violet',  name: 'Violet',  need: 50,  hue: 280 },
+  { id: 'gold',    name: 'Gold',    need: 75,  hue: 48 },
+  { id: 'rainbow', name: 'Rainbow', need: 100, hue: null },   // null = Regenbogen
+];
+// ---------- Welten (wechseln mit dem Score, ändern Hintergrundfarbe + Musik) ----------
+const WORLDS = [
+  { from: 0,   name: 'Dawn Drift',   hue: 215 },
+  { from: 12,  name: 'Violet Reach', hue: 275 },
+  { from: 28,  name: 'Ember Belt',   hue: 10 },
+  { from: 48,  name: 'Toxic Nebula', hue: 130 },
+  { from: 75,  name: 'Deep Void',    hue: 240 },
+  { from: 110, name: 'Nova Core',    hue: 330 },
+];
+const worldAt = s => { let w = 0; for (let i = 0; i < WORLDS.length; i++) if (s >= WORLDS[i].from) w = i; return w; };
+const topScore = () => +store.get('novahop.top', 0);
+const unlockedSkins = () => SKINS.filter(s => s.need <= topScore());
+let skinId = store.get('novahop.skin', 'comet'), SK = SKINS[0];
+function refreshSkin() { const u = unlockedSkins(); SK = u.find(s => s.id === skinId) || u[0]; }
+refreshSkin();
+
 // ---------- Zufall mit Seed (Daily Challenge = für alle gleich) ----------
 function mulberry32(a) {
   return function () {
@@ -80,7 +105,35 @@ function noise(dur, vol) {
   s.buffer = buf; s.connect(f); f.connect(g); g.connect(AC.destination); s.start();
 }
 const noteHz = n => 261.63 * Math.pow(2, SCALE[Math.min(n, SCALE.length - 1)] / 12);
-const buzz = p => { if (G && G.state === 'title') return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+const buzz = p => { if (G && G.state === 'title') return; if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+
+// Generative Hintergrundmusik: Akkorde A-moll, F, C, G (passen zu den Treffer-Tönen), Tempo steigt pro Welt
+const CHORDS = [[-12, [0, 3, 7]], [-16, [0, 4, 7]], [-9, [0, 4, 7]], [-14, [0, 4, 7]]];
+const ARP = [0, 1, 2, 3, 2, 1, 2, 1];
+let mNext = 0, mStep = 0;
+function toneAt(t, freq, dur, type, vol) {
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur + 0.03);
+}
+function music() {
+  if (muted || !AC || !G || G.state !== 'play') { mNext = 0; mStep = 0; return; }
+  const now = AC.currentTime;
+  if (mNext < now) { mNext = now + 0.05; mStep = 0; }
+  const dur = 60 / (92 + Math.min(G.world, 5) * 8) / 2;
+  while (mNext < now + 0.3) {
+    const bar = Math.floor(mStep / 8) % 4, st = mStep % 8, [root, ints] = CHORDS[bar];
+    const semi = root + (ARP[st] === 3 ? ints[0] + 12 : ints[ARP[st]]) + 12;
+    const f = 220 * Math.pow(2, semi / 12);
+    toneAt(mNext, f, dur * 1.6, 'triangle', 0.035);
+    if (st === 0) toneAt(mNext, 220 * Math.pow(2, root / 12), dur * 6, 'sine', 0.07);
+    mNext += dur; mStep++;
+  }
+}
+function worldSfx() { [2, 4, 5, 7].forEach((n, i) => setTimeout(() => tone(noteHz(n) * 2, 0.3, 'triangle', 0.12), i * 90)); }
 
 // ---------- Spielwelt ----------
 let G = null;          // aktuelles Spiel
@@ -90,7 +143,7 @@ const bgStars = Array.from({ length: 110 }, () => ({ x: Math.random(), y: Math.r
 function genPlanet() {
   const r = G.rng, i = G.count++;
   const d = Math.min(i / 70, 1);                       // Schwierigkeit 0..1
-  const leanStep = r() * 1.4 - 0.7;
+  const leanStep = r() * 1.8 - 0.9;
   const gap = 205 + r() * 75 + d * 45;
   const ringJit = r();
   const movRoll = r(), amp = 28 + r() * 28, f = 0.8 + r() * 0.8, ph = r() * TAU, ax = r() * Math.PI, wJit = r();
@@ -98,7 +151,7 @@ function genPlanet() {
   let bx = 0, by = 0;
   if (i > 0) {
     const prev = G.lastGen;
-    G.lean = clamp(G.lean + leanStep - prev.bx / 700, -1.05, 1.05);
+    G.lean = clamp(G.lean + leanStep - prev.bx / 800, -1.2, 1.2);
     const ang = -Math.PI / 2 + G.lean;
     bx = clamp(prev.bx + Math.cos(ang) * gap, -170, 170);
     const dx = bx - prev.bx;
@@ -127,7 +180,7 @@ function newGame(mode) {
   G = {
     mode, rng: mulberry32(seed), planets: [], stars: [], parts: [], texts: [],
     count: 0, lastGen: null, lean: 0, score: 0, streak: 0, bestStreak: 0, stars_got: 0,
-    time: 0, state: 'play', deadT: 0, scorePop: 0, newBest: false, hint: 1,
+    time: 0, state: 'play', deadT: 0, scorePop: 0, newBest: false, hint: 1, world: 0, banner: null, unlocked: [],
     cam: { x: 0, y: 0 }, P: null,
   };
   genPlanet();
@@ -153,6 +206,11 @@ function floater(x, y, txt, col, size) { G.texts.push({ x, y, txt, col, size: si
 function addScore(gain, x, y, hue) {
   G.score += gain; G.scorePop = 1;
   floater(x, y - 30, '+' + gain, 'hsl(' + hue + ',90%,75%)', 20 + gain * 3);
+  const w = worldAt(G.score);
+  if (w > G.world) {
+    G.world = w;
+    if (G.state === 'play') { G.banner = { t: 2.2, n: w + 1, name: WORLDS[w].name }; worldSfx(); buzz([20, 30, 20]); }
+  }
 }
 
 function launch() {
@@ -194,6 +252,12 @@ function die(why) {
   const key = bestKey(G.mode), best = +store.get(key, 0);
   G.newBest = G.score > best;
   if (G.newBest) store.set(key, String(G.score));
+  const before = topScore();                       // Skins hängen am höchsten Score aller Modi
+  if (G.score > before) {
+    store.set('novahop.top', String(G.score));
+    G.unlocked = SKINS.filter(s => s.need > before && s.need <= G.score);
+    refreshSkin();
+  }
 }
 
 // Bot: dreht in der Titelansicht im Hintergrund (und für Tests mit ?debug)
@@ -259,7 +323,9 @@ function step(dt) {
   shake = Math.max(0, shake - dt * 40);
   const k = 1 - Math.exp(-dt * 5);
   if (!P.dead) { G.cam.x += (P.x * 0.35 - G.cam.x) * k; G.cam.y += (P.y - G.cam.y) * k; }
-  bgHue += (215 + G.score * 3 - bgHue) * Math.min(1, dt * 1.5);
+  const wd = WORLDS[G.world], hueTarget = wd.hue + (G.score - wd.from) * 1.2;
+  bgHue += (((hueTarget - bgHue + 540) % 360) - 180) * Math.min(1, dt * 1.5);   // kürzester Weg auf dem Farbkreis
+  if (G.banner) { G.banner.t -= dt; if (G.banner.t <= 0) G.banner = null; }
 }
 
 // ---------- Zeichnen ----------
@@ -311,13 +377,15 @@ function drawPlanet(p) {
   }
 }
 
+const skinHue = i => SK.hue === null ? (G.time * 140 + i * 6) % 360 : SK.hue;
+
 function drawPlayer() {
   const P = G.P; if (P.dead) return;
   // Schweif
   ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
   for (let i = 1; i < P.trail.length; i++) {
     const a = P.trail[i - 1], b = P.trail[i], t = i / P.trail.length;
-    ctx.strokeStyle = 'rgba(170,220,255,' + (t * 0.55) + ')'; ctx.lineWidth = t * 7 * K;
+    ctx.strokeStyle = 'hsla(' + skinHue(i) + ',100%,68%,' + (t * 0.6) + ')'; ctx.lineWidth = t * 7 * K;
     ctx.beginPath(); ctx.moveTo(sx(a.x), sy(a.y)); ctx.lineTo(sx(b.x), sy(b.y)); ctx.stroke();
   }
   const x = sx(P.x), y = sy(P.y);
@@ -328,7 +396,8 @@ function drawPlayer() {
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + tx * 90 * K, y + ty * 90 * K); ctx.stroke(); ctx.setLineDash([]);
   }
   const g = ctx.createRadialGradient(x, y, 0, x, y, 24 * K);
-  g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(0.3, 'rgba(150,210,255,0.4)'); g.addColorStop(1, 'rgba(150,210,255,0)');
+  const hh = skinHue(P.trail.length);
+  g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(0.3, 'hsla(' + hh + ',100%,70%,0.45)'); g.addColorStop(1, 'hsla(' + hh + ',100%,70%,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 24 * K, 0, TAU); ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 5.5 * K, 0, TAU); ctx.fill();
@@ -383,6 +452,13 @@ function draw() {
       ctx.fillText('🔥 x' + G.streak, W / 2, 135 + env_top());
     }
     if (G.mode === 'daily') { ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = '700 12px system-ui,sans-serif'; ctx.fillText('DAILY ' + todayStr(), W / 2, 22 + env_top()); }
+    if (G.banner) {
+      const b = G.banner, a = clamp(Math.min(b.t, 2.2 - b.t) * 2.5, 0, 1);
+      ctx.globalAlpha = a; ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(160,180,255,0.9)'; ctx.shadowBlur = 24;
+      ctx.font = '700 16px system-ui,sans-serif'; ctx.fillText('WORLD ' + b.n, W / 2, H * 0.3 - 34);
+      ctx.font = '900 ' + Math.round(Math.min(46, W / 9)) + 'px system-ui,sans-serif'; ctx.fillText(b.name.toUpperCase(), W / 2, H * 0.3 + 10);
+      ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+    }
     if (G.hint && G.state === 'play') {
       ctx.fillStyle = '#fff'; ctx.globalAlpha = 0.55 + 0.4 * Math.sin(G.time * 5);
       ctx.font = '800 22px system-ui,sans-serif'; ctx.fillText('TAP TO JUMP', W / 2, H - 70);
@@ -400,6 +476,20 @@ function showTitle() {
   startDemo(); elOver.classList.remove('show'); elTitle.classList.add('show');
   $('bestFree').textContent = 'Best ' + store.get(bestKey('free'), 0);
   $('bestDaily').textContent = 'Today · Best ' + store.get(bestKey('daily'), 0);
+  updateSkinUI();
+}
+function updateSkinUI() {
+  refreshSkin();
+  const nm = $('skinName'), next = SKINS.find(s => s.need > topScore());
+  nm.textContent = SK.name;
+  nm.style.color = SK.hue === null ? '#fff' : 'hsl(' + SK.hue + ',100%,72%)';
+  nm.style.textShadow = '0 0 14px ' + (SK.hue === null ? '#b58cff' : 'hsl(' + SK.hue + ',100%,60%)');
+  $('skinNext').textContent = next ? 'Next skin: ' + next.name + ' at ' + next.need + ' ⭐' : 'All skins unlocked!';
+}
+function cycleSkin(d) {
+  const u = unlockedSkins(), i = u.indexOf(SK);
+  skinId = u[(i + d + u.length) % u.length].id; store.set('novahop.skin', skinId);
+  updateSkinUI(); audio(); tone(600 + u.indexOf(SK) * 80, 0.08, 'triangle', 0.08);
 }
 function startGame(mode) {
   audio(); elTitle.classList.remove('show'); elOver.classList.remove('show');
@@ -410,6 +500,9 @@ function showOver() {
   G.state = 'dead'; G.overAt = performance.now();
   $('goScore').textContent = G.score;
   $('goNew').hidden = !G.newBest;
+  $('goWorld').textContent = 'World ' + (G.world + 1) + ' · ' + WORLDS[G.world].name;
+  $('goUnlock').hidden = !G.unlocked.length;
+  $('goUnlock').textContent = G.unlocked.length ? '🎉 New skin: ' + G.unlocked.map(s => s.name).join(', ') : '';
   $('goBest').textContent = (G.mode === 'daily' ? 'Daily best ' : 'Best ') + store.get(bestKey(G.mode), 0);
   elOver.classList.add('show');
 }
@@ -418,7 +511,7 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add
 async function share() {
   const bars = Math.min(10, Math.ceil(G.score / 5));
   const txt = 'NOVA HOP ' + (G.mode === 'daily' ? '📅 Daily ' + todayStr() : '🌌') + '\n' +
-    '⭐ ' + G.score + (G.bestStreak >= 2 ? '   🔥 x' + G.bestStreak : '') + '\n' +
+    '⭐ ' + G.score + (G.bestStreak >= 2 ? '   🔥 x' + G.bestStreak : '') + '   🌍 ' + WORLDS[G.world].name + '\n' +
     '🟦'.repeat(bars) + '⬛'.repeat(10 - bars) + '\nCan you beat me?';
   if (navigator.share) { try { await navigator.share({ text: txt }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(txt); toast('Copied! Paste it anywhere'); }
@@ -447,6 +540,8 @@ document.addEventListener('click', e => {
   else if (a === 'retry') startGame(G.mode);
   else if (a === 'menu') showTitle();
   else if (a === 'share') share();
+  else if (a === 'skinprev') cycleSkin(-1);
+  else if (a === 'skinnext') cycleSkin(1);
   b.blur();
 });
 function toggleMute() { muted = !muted; store.set('novahop.mute', muted ? '1' : '0'); $('mute').textContent = muted ? '🔇' : '🔊'; }
@@ -458,7 +553,7 @@ $('mute').addEventListener('pointerdown', e => e.stopPropagation());
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  step(dt); draw();
+  step(dt); music(); draw();
   requestAnimationFrame(frame);
 }
 showTitle();

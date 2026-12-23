@@ -14,6 +14,9 @@ Dann im Browser `http://localhost:8765` öffnen. Steuerung: Tippen / Klicken / L
 - Endloses Spiel mit steigender Schwierigkeit (kleinere Ringe, schnellere Planeten, bewegliche Planeten, kürzere Zündschnur)
 - **Daily Challenge**: jeden Tag ein festes Level für alle Spieler (Seed = Datum)
 - Combo-System, Töne in Pentatonik (jeder Treffer klingt musikalisch), Partikel, Screen-Shake, Vibration am Handy
+- **6 Skins** (Schweif-Farben), freigeschaltet über den höchsten Score: Comet, Ember (15), Mint (30), Violet (50), Gold (75), Rainbow (100)
+- **6 Welten** mit Ansage und eigener Farbe: Dawn Drift, Violet Reach, Ember Belt, Toxic Nebula, Deep Void, Nova Core
+- Generative Hintergrundmusik (wird pro Welt schneller), passt zu den Treffer-Tönen
 - Share-Button (Ergebnis als Text mit Emojis)
 - Installierbar als App (PWA) und offline spielbar
 - Alles in einer Datei `game.js`, keine Abhängigkeiten
