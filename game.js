@@ -43,11 +43,14 @@ const SKINS = [
 const WORLDS = [
   { from: 0,   name: 'Dawn Drift',   hue: 215 },
   { from: 12,  name: 'Violet Reach', hue: 275 },
-  { from: 28,  name: 'Ember Belt',   hue: 10 },
+  { from: 28,  name: 'Ember Belt',   hue: 10,  rule: 'Meteors ahead - time your jump' },
   { from: 48,  name: 'Toxic Nebula', hue: 130 },
-  { from: 75,  name: 'Deep Void',    hue: 240 },
-  { from: 110, name: 'Nova Core',    hue: 330 },
+  { from: 75,  name: 'Deep Void',    hue: 240, rule: 'Black holes bend your jump' },
+  { from: 110, name: 'Nova Core',    hue: 330, rule: 'Everything at once' },
 ];
+// Hindernisse hängen an der Planeten-Nummer (nicht am Score), damit die Daily Challenge für alle gleich bleibt
+const METEOR_FROM = 16, HOLE_FROM = 38;
+const METEOR_R = 13, HOLE_R = 200, HOLE_ACC = 1100, HOLE_CORE = 20;
 const worldAt = s => { let w = 0; for (let i = 0; i < WORLDS.length; i++) if (s >= WORLDS[i].from) w = i; return w; };
 const topScore = () => +store.get('novahop.top', 0);
 const unlockedSkins = () => SKINS.filter(s => s.need <= topScore());
@@ -148,6 +151,7 @@ function genPlanet() {
   const ringJit = r();
   const movRoll = r(), amp = 28 + r() * 28, f = 0.8 + r() * 0.8, ph = r() * TAU, ax = r() * Math.PI, wJit = r();
   const starRoll = r(), starOff = r() - 0.5;
+  const hzRoll = r(), hzA = r(), hzB = r();
   let bx = 0, by = 0;
   if (i > 0) {
     const prev = G.lastGen;
@@ -172,13 +176,24 @@ function genPlanet() {
     const dx = bx - prev.bx, dy = by - prev.by, L = Math.hypot(dx, dy) || 1;
     G.stars.push({ x: mx - dy / L * starOff * 60, y: my + dx / L * starOff * 60, got: false, ph: starRoll * 9 });
   }
+  if (i >= METEOR_FROM) {
+    const prev = G.lastGen, mx = (prev.bx + bx) / 2, my = (prev.by + by) / 2;
+    const dx = bx - prev.bx, dy = by - prev.by, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;  // nx,ny = quer zum Flugweg
+    const holes = i >= HOLE_FROM;
+    if (holes && hzRoll < 0.2) {
+      const off = (hzA < 0.5 ? -1 : 1) * (85 + hzB * 45);
+      G.hazards.push({ type: 'hole', x: mx + nx * off, y: my + ny * off, bx: mx + nx * off, by: my + ny * off, spin: 0 });
+    } else if (hzRoll < (holes ? 0.45 : 0.38)) {
+      G.hazards.push({ type: 'meteor', x: mx, y: my, bx: mx, by: my, nx, ny, amp: 60 + hzB * 30, f: 1.2 + hzA, ph: hzA * TAU });
+    }
+  }
   G.lastGen = p;
 }
 
 function newGame(mode) {
   const seed = mode === 'daily' ? hashStr('novahop-' + todayStr()) : (Math.random() * 4294967296) >>> 0;
   G = {
-    mode, rng: mulberry32(seed), planets: [], stars: [], parts: [], texts: [],
+    mode, rng: mulberry32(seed), planets: [], stars: [], hazards: [], parts: [], texts: [],
     count: 0, lastGen: null, lean: 0, score: 0, streak: 0, bestStreak: 0, stars_got: 0,
     time: 0, state: 'play', deadT: 0, scorePop: 0, newBest: false, hint: 1, world: 0, banner: null, unlocked: [],
     cam: { x: 0, y: 0 }, P: null,
@@ -209,7 +224,7 @@ function addScore(gain, x, y, hue) {
   const w = worldAt(G.score);
   if (w > G.world) {
     G.world = w;
-    if (G.state === 'play') { G.banner = { t: 2.2, n: w + 1, name: WORLDS[w].name }; worldSfx(); buzz([20, 30, 20]); }
+    if (G.state === 'play') { G.banner = { t: 2.2, n: w + 1, name: WORLDS[w].name, rule: WORLDS[w].rule || '' }; worldSfx(); buzz([20, 30, 20]); }
   }
 }
 
@@ -283,7 +298,22 @@ function updatePlayer(dt) {
     }
     if (G.state === 'title' || (DEBUG && window.NH && window.NH.auto)) bot(P);
   } else {
+    if (G.state === 'play') {
+      for (const h of G.hazards) {
+        if (h.type !== 'hole') continue;
+        const dx = h.x - P.x, dy = h.y - P.y, d = Math.hypot(dx, dy) || 1;
+        if (d < HOLE_R) { const a = HOLE_ACC * (1 - d / HOLE_R) * dt; P.vx += dx / d * a; P.vy += dy / d * a; }
+      }
+      const sp = Math.hypot(P.vx, P.vy) || 1; P.vx *= SPEED / sp; P.vy *= SPEED / sp;   // Tempo bleibt gleich, nur die Richtung biegt
+    }
     P.x += P.vx * dt; P.y += P.vy * dt; P.flyT += dt; P.ignoreT -= dt;
+    if (G.state === 'play') {
+      for (const h of G.hazards) {
+        const d = Math.hypot(P.x - h.x, P.y - h.y);
+        if (h.type === 'meteor' && d < METEOR_R + 5) { die('hit'); return; }
+        if (h.type === 'hole' && d < HOLE_CORE) { die('hole'); return; }
+      }
+    }
     for (const p of G.planets) {
       if (p === P.last && P.ignoreT > 0) continue;
       if (Math.hypot(P.x - p.x, P.y - p.y) <= p.ring + CATCH_PAD) { capture(p); break; }
@@ -307,12 +337,17 @@ function step(dt) {
     if (p.moving) { const o = Math.sin(G.time * p.f + p.ph) * p.amp; p.x = p.bx + p.mx * o; p.y = p.by + p.my * o; }
     p.pulse = Math.max(0, p.pulse - dt * 3);
   }
+  for (const h of G.hazards) {
+    if (h.type === 'meteor') { const o = Math.sin(G.time * h.f + h.ph) * h.amp; h.x = h.bx + h.nx * o; h.y = h.by + h.ny * o; }
+    else h.spin += dt * 1.6;
+  }
   if (G.state === 'play' || G.state === 'title') updatePlayer(tdt);
   if (G.state === 'dead' && G.P.cur) { /* eingefroren */ }
   const P = G.P;
   while (G.count < P.maxIdx + 9) genPlanet();
   while (G.planets.length && G.planets[0].idx < P.maxIdx - 3) G.planets.shift();
   while (G.stars.length && G.stars[0].y > P.y + 1100) G.stars.shift();
+  while (G.hazards.length && G.hazards[0].by > P.y + 1100) G.hazards.shift();
   if (!P.dead) { P.trail.push({ x: P.x, y: P.y }); if (P.trail.length > 26) P.trail.shift(); }
   else if (P.trail.length) P.trail.shift();
   for (const q of G.parts) { q.x += q.vx * tdt; q.y += q.vy * tdt; q.vx *= 0.985; q.vy *= 0.985; q.l -= tdt; }
@@ -379,6 +414,35 @@ function drawPlanet(p) {
 
 const skinHue = i => SK.hue === null ? (G.time * 140 + i * 6) % 360 : SK.hue;
 
+function drawHazard(h) {
+  const x = sx(h.x), y = sy(h.y);
+  if (y < -HOLE_R * K || y > H + HOLE_R * K) return;
+  if (h.type === 'meteor') {
+    // Bahn andeuten, damit man das Timing lesen kann
+    ctx.setLineDash([3 * K, 7 * K]); ctx.strokeStyle = 'rgba(255,150,80,0.22)'; ctx.lineWidth = 2 * K;
+    ctx.beginPath(); ctx.moveTo(sx(h.bx - h.nx * h.amp), sy(h.by - h.ny * h.amp)); ctx.lineTo(sx(h.bx + h.nx * h.amp), sy(h.by + h.ny * h.amp)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.globalCompositeOperation = 'lighter';
+    let g = ctx.createRadialGradient(x, y, 0, x, y, METEOR_R * 2.6 * K);
+    g.addColorStop(0, 'rgba(255,140,60,0.6)'); g.addColorStop(1, 'rgba(255,90,30,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, METEOR_R * 2.6 * K, 0, TAU); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    g = ctx.createRadialGradient(x - 4 * K, y - 4 * K, 1, x, y, METEOR_R * K);
+    g.addColorStop(0, '#ffe2b0'); g.addColorStop(1, '#c4501f');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, METEOR_R * K, 0, TAU); ctx.fill();
+  } else {
+    ctx.setLineDash([4 * K, 9 * K]); ctx.strokeStyle = 'rgba(180,120,255,0.16)'; ctx.lineWidth = 1.5 * K;
+    ctx.beginPath(); ctx.arc(x, y, HOLE_R * K, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(x, y, HOLE_CORE * K, x, y, 80 * K);
+    g.addColorStop(0, 'rgba(200,120,255,0.7)'); g.addColorStop(1, 'rgba(120,60,255,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 80 * K, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(235,190,255,0.8)'; ctx.lineWidth = 3 * K; ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i++) { const a = h.spin + i * TAU / 3; ctx.beginPath(); ctx.arc(x, y, 31 * K, a, a + 1.4); ctx.stroke(); }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(x, y, HOLE_CORE * K, 0, TAU); ctx.fill();
+  }
+}
+
 function drawPlayer() {
   const P = G.P; if (P.dead) return;
   // Schweif
@@ -416,6 +480,7 @@ function draw() {
   ctx.save();
   if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
   for (const p of G.planets) drawPlanet(p);
+  for (const h of G.hazards) drawHazard(h);
   for (const s of G.stars) {
     if (s.got) continue;
     const x = sx(s.x), y = sy(s.y); if (y < -30 || y > H + 30) continue;
@@ -457,6 +522,7 @@ function draw() {
       ctx.globalAlpha = a; ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(160,180,255,0.9)'; ctx.shadowBlur = 24;
       ctx.font = '700 16px system-ui,sans-serif'; ctx.fillText('WORLD ' + b.n, W / 2, H * 0.3 - 34);
       ctx.font = '900 ' + Math.round(Math.min(46, W / 9)) + 'px system-ui,sans-serif'; ctx.fillText(b.name.toUpperCase(), W / 2, H * 0.3 + 10);
+      if (b.rule) { ctx.fillStyle = '#ffd95a'; ctx.font = '700 16px system-ui,sans-serif'; ctx.fillText(b.rule, W / 2, H * 0.3 + 44); }
       ctx.shadowBlur = 0; ctx.globalAlpha = 1;
     }
     if (G.hint && G.state === 'play') {

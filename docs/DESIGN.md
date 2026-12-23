@@ -11,7 +11,7 @@
 - [ ] Online-Rangliste (braucht Server, z. B. Supabase)
 - [x] Skins / Schweif-Farben freischalten
 - [x] Mehrere Welten mit Ansage, generative Musik
-- [ ] Welten mit eigener Spielregel (z. B. Schwarze Löcher, Meteoriten)
+- [x] Welten mit eigener Spielregel (Meteoriten, Schwarze Löcher)
 - [ ] Echte, komponierte Musik
 - [ ] Kurze Gameplay-Clips (Replay-Export) für TikTok/Shorts
 - [ ] Spieler-Tests mit echten Menschen (das Wichtigste!)
