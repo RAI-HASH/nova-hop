@@ -43,6 +43,11 @@
   .newbest { color: #ffd95a; font-weight: 900; letter-spacing: 3px; animation: pulse .6s ease-in-out infinite alternate; pointer-events: none; }
   @keyframes pulse { to { transform: scale(1.12); } }
 
+  .skin { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+  .skinbox { min-width: 120px; text-align: center; }
+  .skinbox .lbl { font-size: 10px; letter-spacing: 3px; }
+  #skinName { font-size: 24px; font-weight: 900; letter-spacing: 1px; pointer-events: none; }
+  .btn.round { width: 46px; height: 46px; padding: 0; border-radius: 50%; font-size: 24px; line-height: 1; }
   #mute { position: fixed; top: calc(12px + var(--pad)); right: 12px; width: 44px; height: 44px; border-radius: 50%;
     border: 0; background: rgba(255,255,255,.1); color: #fff; font-size: 20px; cursor: pointer; z-index: 5; }
   #toast { position: fixed; bottom: 12%; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.75);
@@ -60,6 +65,12 @@
   <p class="tag">One tap · Endless orbit</p>
   <button class="btn" data-act="play">PLAY<small id="bestFree"></small></button>
   <button class="btn alt" data-act="daily">DAILY CHALLENGE<small id="bestDaily"></small></button>
+  <div class="skin">
+    <button class="btn ghost round" data-act="skinprev" aria-label="Previous skin">‹</button>
+    <div class="skinbox"><div class="lbl">Skin</div><div id="skinName">Comet</div></div>
+    <button class="btn ghost round" data-act="skinnext" aria-label="Next skin">›</button>
+  </div>
+  <div class="lbl" id="skinNext"></div>
 </div>
 
 <div id="over" class="layer">
@@ -67,6 +78,8 @@
   <p class="big" id="goScore">0</p>
   <div class="newbest" id="goNew" hidden>★ NEW BEST ★</div>
   <div class="lbl" id="goBest">Best 0</div>
+  <div class="lbl" id="goWorld"></div>
+  <div class="newbest" id="goUnlock" hidden></div>
   <div class="row" style="margin-top:18px">
     <button class="btn" data-act="retry">AGAIN</button>
   </div>

@@ -9,8 +9,10 @@
 - [x] Teilen-Button mit kurzem Text-Ergebnis (wie bei Wordle)
 - [x] Läuft ohne Installation im Browser, auch offline (PWA)
 - [ ] Online-Rangliste (braucht Server, z. B. Supabase)
-- [ ] Skins / Schweif-Farben freischalten
-- [ ] Echte Musik, mehr Welten mit eigener Optik
+- [x] Skins / Schweif-Farben freischalten
+- [x] Mehrere Welten mit Ansage, generative Musik
+- [ ] Welten mit eigener Spielregel (z. B. Schwarze Löcher, Meteoriten)
+- [ ] Echte, komponierte Musik
 - [ ] Kurze Gameplay-Clips (Replay-Export) für TikTok/Shorts
 - [ ] Spieler-Tests mit echten Menschen (das Wichtigste!)
 
