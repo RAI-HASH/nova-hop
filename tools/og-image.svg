@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070a1c"/><stop offset="1" stop-color="#1b1042"/></linearGradient>
+    <linearGradient id="tt" x1="0" y1="0" x2="0" y2="1"><stop offset="0.1" stop-color="#ffffff"/><stop offset="0.5" stop-color="#9ee7ff"/><stop offset="1" stop-color="#b58cff"/></linearGradient>
+    <radialGradient id="p1" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#d8f6ff"/><stop offset="1" stop-color="#4a6dff"/></radialGradient>
+    <radialGradient id="p2" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#ffd6f4"/><stop offset="1" stop-color="#b040e0"/></radialGradient>
+    <radialGradient id="p3" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#ffe9c2"/><stop offset="1" stop-color="#ff6a3d"/></radialGradient>
+    <radialGradient id="gl" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="g1" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#4a6dff" stop-opacity=".55"/><stop offset="1" stop-color="#4a6dff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="g2" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#b040e0" stop-opacity=".55"/><stop offset="1" stop-color="#b040e0" stop-opacity="0"/></radialGradient>
+    <radialGradient id="g3" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ff6a3d" stop-opacity=".5"/><stop offset="1" stop-color="#ff6a3d" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <!-- Sterne -->
+  <g fill="#fff">
+    <circle cx="80" cy="70" r="2" opacity=".7"/><circle cx="210" cy="520" r="1.5" opacity=".6"/><circle cx="470" cy="40" r="2" opacity=".5"/>
+    <circle cx="640" cy="580" r="2" opacity=".6"/><circle cx="760" cy="90" r="1.5" opacity=".7"/><circle cx="1130" cy="60" r="2" opacity=".6"/>
+    <circle cx="1160" cy="400" r="1.5" opacity=".5"/><circle cx="40" cy="330" r="1.5" opacity=".6"/><circle cx="560" cy="300" r="1.5" opacity=".4"/>
+  </g>
+  <!-- Planeten rechts mit Sprungbahn -->
+  <g>
+    <circle cx="930" cy="470" r="130" fill="url(#g1)"/><circle cx="930" cy="470" r="105" fill="none" stroke="#8aa4ff" stroke-opacity=".5" stroke-width="3"/>
+    <circle cx="930" cy="470" r="40" fill="url(#p1)"/>
+    <circle cx="1010" cy="215" r="110" fill="url(#g2)"/><circle cx="1010" cy="215" r="88" fill="none" stroke="#e08cff" stroke-opacity=".5" stroke-width="3"/>
+    <circle cx="1010" cy="215" r="32" fill="url(#p2)"/>
+    <circle cx="760" cy="150" r="90" fill="url(#g3)"/><circle cx="760" cy="150" r="72" fill="none" stroke="#ff9a6a" stroke-opacity=".5" stroke-width="3"/>
+    <circle cx="760" cy="150" r="26" fill="url(#p3)"/>
+    <path d="M1001 440 C 1090 380 1070 300 1020 250" stroke="#fff" stroke-opacity=".35" stroke-width="5" stroke-dasharray="2 14" stroke-linecap="round" fill="none"/>
+    <path d="M985 195 C 920 150 860 145 795 152" stroke="#fff" stroke-opacity=".35" stroke-width="5" stroke-dasharray="2 14" stroke-linecap="round" fill="none"/>
+    <path d="M1035 455 C 1055 440 1062 418 1058 400" stroke="#9ee7ff" stroke-opacity=".8" stroke-width="9" stroke-linecap="round" fill="none"/>
+    <circle cx="1058" cy="395" r="34" fill="url(#gl)"/><circle cx="1058" cy="395" r="12" fill="#fff"/>
+  </g>
+  <!-- Titel -->
+  <g font-family="DejaVu Sans, Arial, sans-serif" font-weight="bold">
+    <text x="70" y="270" font-size="150" fill="url(#tt)" letter-spacing="-4">NOVA</text>
+    <text x="70" y="410" font-size="150" fill="url(#tt)" letter-spacing="-4">HOP</text>
+    <text x="76" y="470" font-size="30" fill="#c9d4ff" opacity=".85" letter-spacing="6" font-weight="normal">ONE TAP · ENDLESS ORBIT</text>
+    <rect x="70" y="510" rx="34" ry="34" width="290" height="68" fill="#5b7cff"/>
+    <text x="215" y="556" font-size="32" fill="#fff" text-anchor="middle">PLAY FREE</text>
+  </g>
+</svg>

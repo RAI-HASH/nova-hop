@@ -1,6 +1,7 @@
 // Einfacher Offline-Cache: Spiel läuft nach dem ersten Laden auch ohne Internet.
-const CACHE = 'novahop-v4';
-const FILES = ['./', 'index.html', 'game.js', 'manifest.webmanifest', 'icon.svg'];
+const CACHE = 'novahop-v5';
+const FILES = ['./', 'index.html', 'game.js', 'manifest.webmanifest', 'icon.svg',
+  'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-maskable-512.png', 'assets/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
