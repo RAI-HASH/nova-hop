@@ -8,3 +8,4 @@ Eigenständiges Spiel-Projekt. **Nicht mit anderen Projekten mischen** (Anzeigen
 - Lokal testen: `python3 -m http.server 8765` im Projektordner, dann `http://localhost:8765/?debug` (Debug-Modus gibt `window.NH` frei, `NH.auto = true` lässt einen Bot spielen).
 - Daily Challenge: Seed = Datum, alle Spieler bekommen dasselbe Level. Die Reihenfolge der `rng()`-Aufrufe in `genPlanet()` nicht ändern, sonst ändern sich alte Levels.
 - Design-Ideen und Plan: `docs/DESIGN.md`.
+- Online: GitHub Pages, Branch `master`, https://rai-hash.github.io/nova-hop/ (aktualisiert sich nach jedem Push automatisch, dauert ca. 1 Minute). Bei Code-Änderungen `CACHE` in `sw.js` hochzählen.

@@ -4,6 +4,8 @@ Ein-Finger-Arcade-Spiel für Browser und Handy. Du bist ein Funke, der um Planet
 **Tippen = abspringen** – immer in Richtung der gestrichelten Linie. Fang den nächsten Planeten,
 bevor der aktuelle explodiert. Schnelle Sprünge bauen eine Combo auf, Sterne geben Extrapunkte.
 
+**Online spielen: https://rai-hash.github.io/nova-hop/**
+
 ## Starten
 ```bash
 python3 -m http.server 8765
