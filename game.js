@@ -27,7 +27,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
 };
 const pad2 = n => String(n).padStart(2, '0');
-function todayStr() { const d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function todayStr(d = new Date()) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
 const bestKey = mode => mode === 'daily' ? 'novahop.best.' + todayStr() : 'novahop.best';
 
 // ---------- Online-Rangliste (Supabase) ----------
@@ -72,33 +72,109 @@ async function fetchRank(mode, score) {   // Platz = Anzahl besserer Spieler + 1
   } catch (e) { return null; }
 }
 
-// ---------- Skins (werden mit dem höchsten je erreichten Score freigeschaltet) ----------
+// ---------- Profil: alles wird auf dem Gerät gespeichert (Skins, Shards, Highscore, Missionen, Auswahl) ----------
+const jget = (k, d) => { try { const v = JSON.parse(store.get(k, 'null')); return v === null ? d : v; } catch (e) { return d; } };
+const jset = (k, v) => store.set(k, JSON.stringify(v));
+const shards = () => +store.get('novahop.shards', 0) || 0;
+const addShards = n => store.set('novahop.shards', String(shards() + n));
+const ownedList = () => jget('novahop.owned', []);
+
+// Skins: "need" = wird mit diesem höchsten Score gratis freigeschaltet, "cost" = im Shop mit Shards kaufen. Jeder Skin hat eigene Form + eigenen Schweif.
 const SKINS = [
-  { id: 'comet',   name: 'Comet',   need: 0,   hue: 200 },
-  { id: 'ember',   name: 'Ember',   need: 15,  hue: 22 },
-  { id: 'mint',    name: 'Mint',    need: 30,  hue: 150 },
-  { id: 'violet',  name: 'Violet',  need: 50,  hue: 280 },
-  { id: 'gold',    name: 'Gold',    need: 75,  hue: 48 },
-  { id: 'rainbow', name: 'Rainbow', need: 100, hue: null },   // null = Regenbogen
+  { id: 'comet',   name: 'Comet',   tag: 'Clean streak',   shape: 'orb',     trail: 'streak',     hue: 200,  need: 0 },
+  { id: 'ember',   name: 'Ember',   tag: 'Flying sparks',  shape: 'orb',     trail: 'sparks',     hue: 22,   need: 15 },
+  { id: 'mint',    name: 'Mint',    tag: 'Twin ribbons',   shape: 'orb',     trail: 'ribbon',     hue: 150,  need: 30 },
+  { id: 'violet',  name: 'Violet',  tag: 'String of pearls', shape: 'orb',   trail: 'beads',      hue: 280,  need: 50 },
+  { id: 'gold',    name: 'Gold',    tag: 'Glitter dust',   shape: 'orb',     trail: 'glitter',    hue: 48,   need: 75 },
+  { id: 'rainbow', name: 'Rainbow', tag: 'Full spectrum',  shape: 'orb',     trail: 'rainbow',    hue: null, need: 100 },   // null = Regenbogen
+  { id: 'rocket',  name: 'Rocket',  tag: 'Smoke trail',    shape: 'rocket',  trail: 'smoke',      hue: 24,   cost: 150 },
+  { id: 'dart',    name: 'Dart',    tag: 'Plasma arc',     shape: 'dart',    trail: 'plasma',     hue: 330,  cost: 220 },
+  { id: 'ufo',     name: 'UFO',     tag: 'Sonar rings',    shape: 'ufo',     trail: 'rings',      hue: 135,  cost: 300 },
+  { id: 'diamond', name: 'Diamond', tag: 'Afterimages',    shape: 'diamond', trail: 'afterimage', hue: 190,  cost: 400 },
 ];
-// ---------- Welten (wechseln mit dem Score, ändern Hintergrundfarbe + Musik) ----------
+// Planeten-Designs (gelten für alle Planeten im Spiel)
+const THEMES = [
+  { id: 'glow',  name: 'Glow',      tag: 'Soft neon',        hue: 200, cost: 0 },
+  { id: 'moon',  name: 'Moon',      tag: 'Craters',          hue: 215, cost: 150 },
+  { id: 'terra', name: 'Terra',     tag: 'Oceans & clouds',  hue: 210, cost: 200 },
+  { id: 'giant', name: 'Gas giant', tag: 'Bands & ring',     hue: 30,  cost: 250 },
+  { id: 'frost', name: 'Frost',     tag: 'Ice crystal',      hue: 195, cost: 300 },
+  { id: 'magma', name: 'Magma',     tag: 'Glowing cracks',   hue: 15,  cost: 350 },
+];
+const topScore = () => +store.get('novahop.top', 0);
+const isOwned = it => it.need !== undefined ? it.need <= topScore() : (it.cost === 0 || ownedList().includes(it.id));
+const unlockedSkins = () => SKINS.filter(isOwned);
+let skinId = store.get('novahop.skin', 'comet'), SK = SKINS[0];
+let themeId = store.get('novahop.planet', 'glow'), TH = THEMES[0];
+function refreshSkin() {
+  SK = unlockedSkins().find(s => s.id === skinId) || SKINS[0];
+  TH = THEMES.find(t => t.id === themeId && isOwned(t)) || THEMES[0];
+}
+refreshSkin();
+
+// ---------- Welten: Reise von der Erde bis zum Saturn (Look steckt in art.js) ----------
 const WORLDS = [
-  { from: 0,   name: 'Dawn Drift',   hue: 215 },
-  { from: 12,  name: 'Violet Reach', hue: 275 },
-  { from: 28,  name: 'Ember Belt',   hue: 10,  rule: 'Meteors ahead - time your jump' },
-  { from: 48,  name: 'Toxic Nebula', hue: 130 },
-  { from: 75,  name: 'Deep Void',    hue: 240, rule: 'Black holes bend your jump' },
-  { from: 110, name: 'Nova Core',    hue: 330, rule: 'Everything at once' },
+  { from: 0,   name: 'Skyline' },
+  { from: 10,  name: 'Cloud Layer' },
+  { from: 20,  name: 'Stratosphere', rule: 'Meteors ahead - time your jump' },
+  { from: 32,  name: 'Low Orbit' },
+  { from: 46,  name: 'Mars' },
+  { from: 62,  name: 'Violet Void', rule: 'Black holes bend your jump' },
+  { from: 80,  name: 'Green Nebula' },
+  { from: 100, name: 'Lunar Pass' },
+  { from: 125, name: 'Saturn', rule: 'Everything at once' },
 ];
+
+// ---------- Tägliche Missionen + Tages-Streak ----------
+const MISSION_T = [
+  { key: 'score',    type: 'run', t: [12, 20, 30, 45], txt: n => 'Score ' + n + ' in one run' },
+  { key: 'streak',   type: 'run', t: [3, 4, 6, 8],     txt: n => 'Reach QUICK x' + n },
+  { key: 'perfects', type: 'run', t: [1, 2, 3, 5],     txt: n => 'Land ' + n + ' PERFECT' + (n > 1 ? 's' : '') + ' in one run' },
+  { key: 'world',    type: 'run', t: [2, 3, 4, 5],     txt: n => 'Reach world ' + n },
+  { key: 'stars',    type: 'sum', t: [8, 15, 25],      txt: n => 'Collect ' + n + ' stars' },
+  { key: 'planets',  type: 'sum', t: [40, 70, 110],    txt: n => 'Hop to ' + n + ' planets' },
+  { key: 'rounds',   type: 'sum', t: [3, 5, 8],        txt: n => 'Play ' + n + ' rounds' },
+];
+function missions() {
+  let m = jget('novahop.missions', null);
+  if (!m || m.day !== todayStr()) {
+    const r = mulberry32(hashStr('missions-' + todayStr())), pool = MISSION_T.slice(), list = [];
+    for (let i = 0; i < 3; i++) {
+      const tpl = pool.splice(Math.floor(r() * pool.length), 1)[0], tier = Math.floor(r() * tpl.t.length);
+      list.push({ key: tpl.key, target: tpl.t[tier], reward: 30 + tier * 15, prog: 0, done: false });
+    }
+    m = { day: todayStr(), list }; jset('novahop.missions', m);
+  }
+  return m;
+}
+const missionText = q => MISSION_T.find(t => t.key === q.key).txt(q.target);
+function updateMissions(run) {      // run = Werte der Runde; gibt die neu geschafften Missionen zurück
+  const m = missions(), done = [];
+  for (const q of m.list) {
+    if (q.done) continue;
+    const tpl = MISSION_T.find(t => t.key === q.key), v = run[q.key] || 0;
+    q.prog = tpl.type === 'run' ? Math.max(q.prog, v) : q.prog + v;
+    if (q.prog >= q.target) { q.done = true; q.prog = q.target; done.push(q); }
+  }
+  jset('novahop.missions', m); return done;
+}
+function dailyLogin() {             // Tages-Bonus: je mehr Tage in Folge, desto mehr Shards (max. Tag 7)
+  const st = jget('novahop.streak', { last: '', n: 0 }), t = todayStr();
+  if (st.last === t) return null;
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  st.n = st.last === todayStr(y) ? st.n + 1 : 1; st.last = t; jset('novahop.streak', st);
+  const bonus = 10 * Math.min(st.n, 7); addShards(bonus);
+  return { n: st.n, bonus };
+}
+const streakDays = () => { const st = jget('novahop.streak', { last: '', n: 0 }); const y = new Date(); y.setDate(y.getDate() - 1); return st.last === todayStr() || st.last === todayStr(y) ? st.n : 0; };
+function nextGoal() {               // nächstes Ziel im Shop (billigster, noch nicht gekaufter Artikel)
+  const open = SKINS.concat(THEMES).filter(it => it.cost !== undefined && !isOwned(it)).sort((a, b) => a.cost - b.cost);
+  return open[0] || null;
+}
 // Hindernisse hängen an der Planeten-Nummer (nicht am Score), damit die Daily Challenge für alle gleich bleibt
 const METEOR_FROM = 16, HOLE_FROM = 38;
 const METEOR_R = 13, HOLE_R = 200, HOLE_ACC = 1100, HOLE_CORE = 20;
 const worldAt = s => { let w = 0; for (let i = 0; i < WORLDS.length; i++) if (s >= WORLDS[i].from) w = i; return w; };
-const topScore = () => +store.get('novahop.top', 0);
-const unlockedSkins = () => SKINS.filter(s => s.need <= topScore());
-let skinId = store.get('novahop.skin', 'comet'), SK = SKINS[0];
-function refreshSkin() { const u = unlockedSkins(); SK = u.find(s => s.id === skinId) || u[0]; }
-refreshSkin();
 
 // ---------- Zufall mit Seed (Daily Challenge = für alle gleich) ----------
 function mulberry32(a) {
@@ -168,7 +244,7 @@ function music() {
   if (muted || !AC || !G || G.state !== 'play') { mNext = 0; mStep = 0; return; }
   const now = AC.currentTime;
   if (mNext < now) { mNext = now + 0.05; mStep = 0; }
-  const dur = 60 / (92 + Math.min(G.world, 5) * 8) / 2;
+  const dur = 60 / (92 + Math.min(G.world, 8) * 5) / 2;
   while (mNext < now + 0.3) {
     const bar = Math.floor(mStep / 8) % 4, st = mStep % 8, [root, ints] = CHORDS[bar];
     const semi = root + (ARP[st] === 3 ? ints[0] + 12 : ints[ARP[st]]) + 12;
@@ -182,8 +258,7 @@ function worldSfx() { [2, 4, 5, 7].forEach((n, i) => setTimeout(() => tone(noteH
 
 // ---------- Spielwelt ----------
 let G = null;          // aktuelles Spiel
-let shake = 0, bgHue = 215;
-const bgStars = Array.from({ length: 110 }, () => ({ x: Math.random(), y: Math.random(), z: 0.1 + Math.random() * 0.5, s: 0.6 + Math.random() * 1.6, t: Math.random() * 6 }));
+let shake = 0;
 
 function genPlanet() {
   const r = G.rng, i = G.count++;
@@ -238,15 +313,15 @@ function newGame(mode) {
     mode, rng: mulberry32(seed), planets: [], stars: [], hazards: [], parts: [], texts: [],
     count: 0, lastGen: null, lean: 0, score: 0, streak: 0, bestStreak: 0, stars_got: 0,
     time: 0, state: 'play', deadT: 0, scorePop: 0, newBest: false, hint: 1, world: 0, banner: null, unlocked: [], perfects: 0, flash: 0,
-    cam: { x: 0, y: 0 }, P: null,
+    cam: { x: 0, y: 0 }, P: null, cam0: 0, wt: WORLDS.map((w, i) => i ? 0 : 1), entry: WORLDS.map(() => 0), earned: 0, missionsDone: [],
   };
   genPlanet();
   const p0 = G.planets[0];
   G.P = { cur: p0, last: null, a: 2.2, r: p0.ring, dir: 1, flying: false, x: 0, y: 0, vx: 0, vy: 0, flyT: 0, ignoreT: 0,
-          orbitT: 0, lastOrbitT: 9, maxIdx: 0, tick: 0, dead: false, trail: [] };
+          orbitT: 0, lastOrbitT: 9, maxIdx: 0, tick: 0, dead: false, trail: [], seq: 0 };
   while (G.count < 9) genPlanet();
   G.P.x = p0.x + Math.cos(G.P.a) * G.P.r; G.P.y = p0.y + Math.sin(G.P.a) * G.P.r;
-  G.cam.x = p0.x * 0.35; G.cam.y = G.P.y;
+  G.cam.x = p0.x * 0.35; G.cam.y = G.P.y; G.cam0 = G.cam.y;
   shake = 0;
 }
 
@@ -265,7 +340,7 @@ function addScore(gain, x, y, hue) {
   floater(x, y - 30, '+' + gain, 'hsl(' + hue + ',90%,75%)', 20 + gain * 3);
   const w = worldAt(G.score);
   if (w > G.world) {
-    G.world = w;
+    G.world = w; G.entry[w] = G.cam0 - G.cam.y;
     if (G.state === 'play') { G.banner = { t: 2.2, n: w + 1, name: WORLDS[w].name, rule: WORLDS[w].rule || '' }; worldSfx(); buzz([20, 30, 20]); }
   }
 }
@@ -321,6 +396,10 @@ function die(why) {
   if (G.newBest) store.set(key, String(G.score));
   const mode = G.mode, score = G.score;            // Score online eintragen, danach Platz abfragen
   G.rankP = submitScore(mode, score).then(ok => ok ? fetchRank(mode, score) : null);
+  let earn = G.score + 2 * G.perfects + (G.newBest ? 10 : 0);   // Shards: Score + Perfects + Rekord-Bonus + Missionen
+  G.missionsDone = updateMissions({ score: G.score, streak: G.bestStreak, perfects: G.perfects, world: G.world + 1, stars: G.stars_got, planets: P.maxIdx, rounds: 1 });
+  for (const q of G.missionsDone) earn += q.reward;
+  G.earned = earn; addShards(earn);
   const before = topScore();                       // Skins hängen am höchsten Score aller Modi
   if (G.score > before) {
     store.set('novahop.top', String(G.score));
@@ -402,7 +481,7 @@ function step(dt) {
   while (G.planets.length && G.planets[0].idx < P.maxIdx - 3) G.planets.shift();
   while (G.stars.length && G.stars[0].y > P.y + 1100) G.stars.shift();
   while (G.hazards.length && G.hazards[0].by > P.y + 1100) G.hazards.shift();
-  if (!P.dead) { P.trail.push({ x: P.x, y: P.y }); if (P.trail.length > 26) P.trail.shift(); }
+  if (!P.dead) { P.trail.push({ x: P.x, y: P.y }); P.seq++; if (P.trail.length > 30) P.trail.shift(); }
   else if (P.trail.length) P.trail.shift();
   for (const q of G.parts) { q.x += q.vx * tdt; q.y += q.vy * tdt; q.vx *= 0.985; q.vy *= 0.985; q.l -= tdt; }
   G.parts = G.parts.filter(q => q.l > 0);
@@ -413,8 +492,7 @@ function step(dt) {
   shake = Math.max(0, shake - dt * 40);
   const k = 1 - Math.exp(-dt * 5);
   if (!P.dead) { G.cam.x += (P.x * 0.35 - G.cam.x) * k; G.cam.y += (P.y - G.cam.y) * k; }
-  const wd = WORLDS[G.world], hueTarget = wd.hue + (G.score - wd.from) * 1.2;
-  bgHue += (((hueTarget - bgHue + 540) % 360) - 180) * Math.min(1, dt * 1.5);   // kürzester Weg auf dem Farbkreis
+  for (let i = 0; i < G.wt.length; i++) G.wt[i] += ((i === G.world ? 1 : 0) - G.wt[i]) * Math.min(1, dt * 1.6);   // sanfter Übergang zwischen den Welten
   if (G.banner) { G.banner.t -= dt; if (G.banner.t <= 0) G.banner = null; }
 }
 
@@ -423,18 +501,7 @@ const sx = x => (x - G.cam.x) * K + W / 2;
 const sy = y => (y - G.cam.y) * K + H * 0.62;
 
 function drawBackground() {
-  const h = ((bgHue % 360) + 360) % 360;
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, 'hsl(' + h + ',55%,7%)'); g.addColorStop(1, 'hsl(' + (h + 35) + ',60%,15%)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#fff';
-  for (const s of bgStars) {
-    const x = (((s.x * W - G.cam.x * K * s.z) % W) + W) % W;
-    const y = (((s.y * H - G.cam.y * K * s.z) % H) + H) % H;
-    ctx.globalAlpha = (0.25 + s.z) * (0.7 + 0.3 * Math.sin(G.time * 2 + s.t));
-    ctx.fillRect(x, y, s.s, s.s);
-  }
-  ctx.globalAlpha = 1;
+  NovaArt.drawBackground(ctx, { W, H, K, alt: G.cam0 - G.cam.y, t: G.time, weights: G.wt, entry: G.entry });
 }
 
 function fuseColor(f) { return 'hsl(' + Math.round(lerp(0, 130, f)) + ',95%,60%)'; }
@@ -455,9 +522,7 @@ function drawPlanet(p) {
   g.addColorStop(0, 'hsla(' + p.hue + ',90%,60%,0.35)'); g.addColorStop(1, 'hsla(' + p.hue + ',90%,60%,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R * 0.95, 0, TAU); ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
-  g = ctx.createRadialGradient(x - body * 0.35, y - body * 0.4, body * 0.1, x, y, body);
-  g.addColorStop(0, 'hsl(' + p.hue + ',95%,85%)'); g.addColorStop(1, 'hsl(' + p.hue + ',75%,42%)');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, body, 0, TAU); ctx.fill();
+  NovaArt.drawPlanetBody(ctx, x, y, body, p.hue, p.idx, TH.id, G.time);
   // Zündschnur
   if (isCur && p.fuse !== null && !P.dead && G.state === 'play') {
     const f = clamp(p.fuse / p.fuseMax, 0, 1), urgent = p.fuse < 1;
@@ -466,8 +531,6 @@ function drawPlanet(p) {
     ctx.beginPath(); ctx.arc(x, y, R + 9 * K, -Math.PI / 2, -Math.PI / 2 + TAU * f); ctx.stroke();
   }
 }
-
-const skinHue = i => SK.hue === null ? (G.time * 140 + i * 6) % 360 : SK.hue;
 
 function drawHazard(h) {
   const x = sx(h.x), y = sy(h.y);
@@ -500,26 +563,15 @@ function drawHazard(h) {
 
 function drawPlayer() {
   const P = G.P; if (P.dead) return;
-  // Schweif
-  ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-  for (let i = 1; i < P.trail.length; i++) {
-    const a = P.trail[i - 1], b = P.trail[i], t = i / P.trail.length;
-    ctx.strokeStyle = 'hsla(' + skinHue(i) + ',100%,68%,' + (t * 0.6) + ')'; ctx.lineWidth = t * 7 * K;
-    ctx.beginPath(); ctx.moveTo(sx(a.x), sy(a.y)); ctx.lineTo(sx(b.x), sy(b.y)); ctx.stroke();
-  }
-  const x = sx(P.x), y = sy(P.y);
-  // Zielhilfe: kurze gestrichelte Linie in Sprungrichtung
-  if (!P.flying) {
-    const tx = -Math.sin(P.a) * P.dir, ty = Math.cos(P.a) * P.dir;
+  const pts = P.trail.map(q => ({ x: sx(q.x), y: sy(q.y) }));
+  NovaArt.drawTrail(ctx, pts, P.seq - pts.length + 1, SK, G.time, K);
+  const x = sx(P.x), y = sy(P.y), tx = -Math.sin(P.a) * P.dir, ty = Math.cos(P.a) * P.dir;
+  if (!P.flying) {   // Zielhilfe: kurze gestrichelte Linie in Sprungrichtung
     ctx.setLineDash([4 * K, 8 * K]); ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2 * K;
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + tx * 90 * K, y + ty * 90 * K); ctx.stroke(); ctx.setLineDash([]);
   }
-  const g = ctx.createRadialGradient(x, y, 0, x, y, 24 * K);
-  const hh = skinHue(P.trail.length);
-  g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(0.3, 'hsla(' + hh + ',100%,70%,0.45)'); g.addColorStop(1, 'hsla(' + hh + ',100%,70%,0)');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 24 * K, 0, TAU); ctx.fill();
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 5.5 * K, 0, TAU); ctx.fill();
+  const ang = P.flying ? Math.atan2(P.vy, P.vx) : Math.atan2(ty, tx);
+  NovaArt.drawShip(ctx, x, y, ang, K * 1.1, SK, G.time, P.flying);
 }
 
 function star5(x, y, r, rot) {
@@ -594,21 +646,28 @@ const env_top = () => 18;
 
 // ---------- Menüs / Zustände ----------
 const elTitle = $('title'), elOver = $('over');
+const modalOpen = () => !!document.querySelector('.modal.show');
+const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 function startDemo() { newGame('free'); G.state = 'title'; }
 function showTitle() {
   startDemo(); elOver.classList.remove('show'); elTitle.classList.add('show');
   $('bestFree').textContent = 'Best ' + store.get(bestKey('free'), 0);
   $('bestDaily').textContent = 'Today · Best ' + store.get(bestKey('daily'), 0);
-  updateSkinUI();
+  updateSkinUI(); updateChips(); $('chips').hidden = false;
   const nm = store.get('novahop.name', ''); if (document.activeElement !== $('nameIn')) $('nameIn').value = nm;
+}
+function updateChips() {
+  $('chipShards').textContent = '✦ ' + shards();
+  const n = streakDays(); $('chipStreak').textContent = '🔥 ' + n; $('chipStreak').hidden = !n;
+  const left = missions().list.filter(q => !q.done).length; $('missBadge').textContent = left; $('missBadge').hidden = !left;
 }
 function updateSkinUI() {
   refreshSkin();
   const nm = $('skinName'), next = SKINS.find(s => s.need > topScore());
   nm.textContent = SK.name;
-  nm.style.color = SK.hue === null ? '#fff' : 'hsl(' + SK.hue + ',100%,72%)';
-  nm.style.textShadow = '0 0 14px ' + (SK.hue === null ? '#b58cff' : 'hsl(' + SK.hue + ',100%,60%)');
-  $('skinNext').textContent = next ? 'Next skin: ' + next.name + ' at ' + next.need + ' ⭐' : 'All skins unlocked!';
+  nm.style.color = SK.hue === null ? '#fff' : 'hsl(' + SK.hue + ',100%,76%)';
+  $('skinTag').textContent = SK.tag;
+  $('skinNext').textContent = next ? 'Next free skin: ' + next.name + ' at ' + next.need + ' ⭐' : '';
 }
 function cycleSkin(d) {
   const u = unlockedSkins(), i = u.indexOf(SK);
@@ -616,8 +675,12 @@ function cycleSkin(d) {
   updateSkinUI(); audio(); tone(600 + u.indexOf(SK) * 80, 0.08, 'triangle', 0.08);
 }
 function startGame(mode) {
-  audio(); elTitle.classList.remove('show'); elOver.classList.remove('show');
+  audio(); elTitle.classList.remove('show'); elOver.classList.remove('show'); $('chips').hidden = true;
   newGame(mode); tone(520, 0.12, 'triangle', 0.1, 1.5);
+}
+function countUp(el, to, pre, post) {
+  const t0 = performance.now();
+  (function f(now) { const k = clamp((now - t0) / 700, 0, 1); el.textContent = pre + Math.round(to * (1 - Math.pow(1 - k, 3))) + post; if (k < 1) requestAnimationFrame(f); })(t0);
 }
 function showOver() {
   if (G.state === 'dead') return;
@@ -627,8 +690,19 @@ function showOver() {
   $('goWorld').textContent = 'World ' + (G.world + 1) + ' · ' + WORLDS[G.world].name;
   $('goUnlock').hidden = !G.unlocked.length;
   $('goUnlock').textContent = G.unlocked.length ? '🎉 New skin: ' + G.unlocked.map(s => s.name).join(', ') : '';
-  $('goBest').textContent = (G.mode === 'daily' ? 'Daily best ' : 'Best ') + store.get(bestKey(G.mode), 0);
-  elOver.classList.add('show');
+  const best = +store.get(bestKey(G.mode), 0);
+  $('goBest').textContent = (G.mode === 'daily' ? 'Daily best ' : 'Best ') + best;
+  $('goHint').textContent = !G.newBest && best > G.score ? (best - G.score) + ' more to beat your best!' : '';
+  countUp($('goShards'), G.earned, '+', ' ✦');
+  const ml = $('goMiss'); ml.textContent = '';
+  for (const q of G.missionsDone) ml.appendChild(mk('div', 'done', '✓ ' + missionText(q) + '  +' + q.reward + ' ✦'));
+  const gl = nextGoal(), have = shards();
+  $('goGoal').hidden = !gl;
+  if (gl) {
+    $('goGoalTxt').textContent = have >= gl.cost ? '🛒 You can unlock ' + gl.name + ' in the Shop!' : gl.name + ' · ' + have + ' / ' + gl.cost + ' ✦';
+    $('goBar').style.width = Math.round(clamp(have / gl.cost, 0, 1) * 100) + '%';
+  }
+  elOver.classList.add('show'); updateChips(); $('chips').hidden = false;
   const rk = $('goRank'), g = G; rk.textContent = '';
   if (G.rankP) {
     rk.textContent = '…';
@@ -636,9 +710,69 @@ function showOver() {
   }
 }
 
+// ---------- Vorschau: kleine animierte Szene (Planet + Schiff mit Schweif) ----------
+const previews = [];
+function drawPreview(cvs, skin, theme, big, T) {
+  const c = cvs.getContext('2d'), lw = cvs.width / 2, lh = cvs.height / 2;
+  c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, lw, lh);
+  const g = c.createRadialGradient(lw / 2, lh / 2, 4, lw / 2, lh / 2, lw * 0.75); g.addColorStop(0, '#151b40'); g.addColorStop(1, '#070918');
+  c.fillStyle = g; c.fillRect(0, 0, lw, lh);
+  const cx = lw / 2, cy = lh / 2, b = big ? lh * 0.24 : lh * 0.11, R = big ? b * 2.0 : lh * 0.32, w = big ? 2.4 : 3.2;
+  c.strokeStyle = 'rgba(140,170,255,.22)'; c.lineWidth = 1; c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.stroke();
+  NovaArt.drawPlanetBody(c, cx, cy, b, theme.hue, 3, theme.id, T);
+  const N = 28, f0 = Math.floor(T * 60), pts = [], k = lh / 80 * (big ? 0.75 : 1);
+  for (let i = 0; i < N; i++) { const a = (f0 - (N - 1 - i)) / 60 * w; pts.push({ x: cx + Math.cos(a) * R, y: cy + Math.sin(a) * R }); }
+  NovaArt.drawTrail(c, pts, f0 - (N - 1), skin, T, k);
+  const a0 = f0 / 60 * w; NovaArt.drawShip(c, cx + Math.cos(a0) * R, cy + Math.sin(a0) * R, a0 + Math.PI / 2, k, skin, T, false);
+}
+
+// ---------- Shop ----------
+let shopTab = 'skins';
+function renderShop() {
+  $('shopShards').textContent = '✦ ' + shards();
+  document.querySelectorAll('[data-act=shoptab]').forEach(b => b.classList.toggle('on', b.dataset.tab === shopTab));
+  const grid = $('shopGrid'), keep = grid.scrollTop; grid.textContent = ''; previews.length = 0;
+  const isSkin = shopTab === 'skins';
+  for (const it of (isSkin ? SKINS : THEMES)) {
+    const card = mk('div', 'item'), cvs = mk('canvas'); cvs.width = 200; cvs.height = 150;
+    previews.push({ cv: cvs, skin: isSkin ? it : SK, theme: isSkin ? TH : it, big: !isSkin });
+    const own = isOwned(it), eq = isSkin ? SK === it : TH === it;
+    const btn = mk('button', 'btn ghost buy' + (eq ? ' on' : ''), eq ? 'Equipped' : own ? 'Equip' : it.need !== undefined ? '🔒 Score ' + it.need : '✦ ' + it.cost);
+    if (!own && it.cost !== undefined && shards() < it.cost) btn.classList.add('poor');
+    btn.dataset.act = 'shopitem'; btn.dataset.kind = isSkin ? 'skin' : 'theme'; btn.dataset.id = it.id;
+    card.append(cvs, mk('div', 'iname', it.name), mk('div', 'itag', it.tag), btn); grid.appendChild(card);
+  }
+  grid.scrollTop = keep;
+}
+function openShop() { $('shop').classList.add('show'); renderShop(); }
+function shopAction(kind, id) {
+  const it = (kind === 'skin' ? SKINS : THEMES).find(x => x.id === id); if (!it) return;
+  if (!isOwned(it)) {
+    if (it.need !== undefined) { toast('Reach score ' + it.need + ' to unlock this skin'); return; }
+    if (shards() < it.cost) { toast('You need ' + (it.cost - shards()) + ' more ✦'); return; }
+    addShards(-it.cost); const o = ownedList(); o.push(id); jset('novahop.owned', o);
+    [0, 4, 7, 12].forEach((n, i) => setTimeout(() => tone(noteHz(n) * 2, 0.25, 'triangle', 0.1), i * 70));
+  }
+  if (kind === 'skin') { skinId = id; store.set('novahop.skin', id); } else { themeId = id; store.set('novahop.planet', id); }
+  refreshSkin(); renderShop(); updateSkinUI(); updateChips();
+}
+
+// ---------- Missionen ----------
+function openMissions() {
+  const m = missions(), ol = $('missList'); ol.textContent = '';
+  for (const q of m.list) {
+    const li = mk('li', q.done ? 'done' : ''), top = mk('div', 'mrow'), bar = mk('div', 'mbar'), fill = mk('div');
+    top.append(mk('span', '', (q.done ? '✓ ' : '') + missionText(q)), mk('b', '', '+' + q.reward + ' ✦'));
+    fill.style.width = Math.round(q.prog / q.target * 100) + '%'; bar.appendChild(fill);
+    li.append(top, bar, mk('small', '', q.prog + ' / ' + q.target)); ol.appendChild(li);
+  }
+  const n = streakDays();
+  $('missStreak').textContent = '🔥 ' + n + (n === 1 ? ' day' : ' days') + ' in a row · daily bonus +' + 10 * Math.min(n, 7) + ' ✦ (max at day 7)';
+  $('missions').classList.add('show');
+}
+
 // ---------- Rangliste anzeigen ----------
 let lbMode = 'free';
-const lbOpen = () => $('lb').classList.contains('show');
 async function openLb(mode) {
   lbMode = mode; $('lb').classList.add('show');
   document.querySelector('[data-act=lbfree]').classList.toggle('on', mode === 'free');
@@ -660,7 +794,7 @@ async function openLb(mode) {
     }
   } catch (e) { if (lbMode === mode) msg('Could not load - are you online?'); }
 }
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 1800); }
+function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), ms || 1800); }
 
 async function share() {
   const bars = Math.min(10, Math.ceil(G.score / 5));
@@ -675,19 +809,20 @@ async function share() {
 
 function tap() {
   audio();
-  if (!G || lbOpen()) return;
+  if (!G || modalOpen()) return;
   if (G.state === 'title') startGame('free');
   else if (G.state === 'play') launch();
   else if (G.state === 'dead' && performance.now() - G.overAt > 450) startGame(G.mode);
 }
 
 // ---------- Eingabe ----------
-addEventListener('pointerdown', e => { if (e.target.closest('button, input')) return; e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); tap(); }, { passive: false });
+addEventListener('pointerdown', e => { if (e.target.closest('button, input, .card')) return; e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); tap(); }, { passive: false });
 $('nameIn').addEventListener('input', e => { const v = cleanName(e.target.value); store.set('novahop.name', v); });
 addEventListener('keydown', e => {
   if (e.target && e.target.tagName === 'INPUT') { if (e.code === 'Enter') e.target.blur(); return; }   // beim Namen-Tippen kein Spiel-Shortcut
   if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowUp') { e.preventDefault(); if (!e.repeat) tap(); }
   if (e.code === 'KeyM') toggleMute();
+  if (e.code === 'Escape') document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show'));
 });
 document.addEventListener('click', e => {
   const b = e.target.closest('button[data-act]'); if (!b) return;
@@ -700,7 +835,11 @@ document.addEventListener('click', e => {
   else if (a === 'lb') openLb(G && G.mode === 'daily' && G.state !== 'title' ? 'daily' : 'free');
   else if (a === 'lbfree') openLb('free');
   else if (a === 'lbdaily') openLb('daily');
-  else if (a === 'lbclose') $('lb').classList.remove('show');
+  else if (a === 'close') b.closest('.modal').classList.remove('show');
+  else if (a === 'shop') openShop();
+  else if (a === 'shoptab') { shopTab = b.dataset.tab; renderShop(); }
+  else if (a === 'shopitem') shopAction(b.dataset.kind, b.dataset.id);
+  else if (a === 'missions') openMissions();
   else if (a === 'skinprev') cycleSkin(-1);
   else if (a === 'skinnext') cycleSkin(1);
   b.blur();
@@ -715,9 +854,14 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   step(dt); music(); draw();
+  const T = now / 1000;
+  if (elTitle.classList.contains('show')) drawPreview($('skinPrev'), SK, TH, false, T);
+  if ($('shop').classList.contains('show')) for (const p of previews) drawPreview(p.cv, p.skin, p.theme, p.big, T);
   requestAnimationFrame(frame);
 }
 showTitle();
+const login = dailyLogin(); updateChips();
+if (login) setTimeout(() => toast('Day ' + login.n + ' streak!  +' + login.bonus + ' ✦', 3200), 700);
 requestAnimationFrame(frame);
 
 if (DEBUG) window.NH = { get G() { return G; }, tap, startGame, step, launch, auto: false };

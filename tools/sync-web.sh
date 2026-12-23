@@ -3,6 +3,6 @@
 set -e
 cd "$(dirname "$0")/.."
 rm -rf app/www && mkdir -p app/www/assets
-cp index.html game.js manifest.webmanifest icon.svg privacy.html app/www/
+cp index.html game.js art.js manifest.webmanifest icon.svg privacy.html app/www/
 cp assets/icon-*.png assets/apple-touch-icon.png app/www/assets/
 echo "app/www aktualisiert"
