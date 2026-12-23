@@ -1,0 +1,7 @@
+{
+  "appId": "io.github.raihash.novahop",
+  "appName": "Nova Hop",
+  "webDir": "www",
+  "backgroundColor": "#05060f",
+  "android": { "allowMixedContent": false }
+}

@@ -12,6 +12,9 @@ python3 -m http.server 8765
 ```
 Dann im Browser `http://localhost:8765` öffnen. Steuerung: Tippen / Klicken / Leertaste, `M` = Ton aus.
 
+## Android-App
+Wie man die APK baut und was für den Google Play Store nötig ist: `docs/ANDROID.md`. Datenschutzerklärung: `privacy.html`.
+
 ## Was drin ist
 - Endloses Spiel mit steigender Schwierigkeit (kleinere Ringe, schnellere Planeten, bewegliche Planeten, kürzere Zündschnur)
 - **Daily Challenge**: jeden Tag ein festes Level für alle Spieler (Seed = Datum)
