@@ -30,6 +30,48 @@ const pad2 = n => String(n).padStart(2, '0');
 function todayStr() { const d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
 const bestKey = mode => mode === 'daily' ? 'novahop.best.' + todayStr() : 'novahop.best';
 
+// ---------- Online-Rangliste (Supabase) ----------
+// Der "publishable key" ist absichtlich öffentlich (steht in jedem Browser). Geschützt wird die Datenbank
+// durch ihre Regeln: lesen nur Name+Score, schreiben nur über die Funktion submit_score (prüft Werte, behält den Bestwert).
+const SB_URL = 'https://iqbunxijwbfkybdvdvhl.supabase.co';
+const SB_KEY = 'sb_publishable_NjZvLT4q08bbq7h954-v7g_QigV-kq3';
+const ONLINE = !DEBUG || location.search.includes('online');   // im Debug-Modus (Tests, Bot) werden keine Scores gesendet, außer mit &online
+const FREE_DAY = '1970-01-01';
+const dayOf = mode => mode === 'daily' ? todayStr() : FREE_DAY;
+const cleanName = s => String(s || '').replace(/[^A-Za-z0-9 _.-]/g, '').trim().slice(0, 12);
+const myName = () => cleanName(store.get('novahop.name', '')) || 'Anon';
+function playerId() {
+  let id = store.get('novahop.pid', '');
+  if (!/^[0-9a-f-]{36}$/.test(id)) {
+    id = (crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)));
+    store.set('novahop.pid', id);
+  }
+  return id;
+}
+async function submitScore(mode, score) {
+  if (!ONLINE || score <= 0) return false;
+  try {
+    const r = await fetch(SB_URL + '/rest/v1/rpc/submit_score', {
+      method: 'POST', keepalive: true,
+      headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_player: playerId(), p_name: myName(), p_mode: mode, p_day: dayOf(mode), p_score: score }),
+    });
+    return r.ok;
+  } catch (e) { return false; }
+}
+async function fetchTop(mode) {
+  const r = await fetch(SB_URL + '/rest/v1/scores?select=name,score&mode=eq.' + mode + '&day=eq.' + dayOf(mode) + '&order=score.desc,updated_at.asc&limit=10', { headers: { apikey: SB_KEY } });
+  if (!r.ok) throw new Error('lb');
+  return r.json();
+}
+async function fetchRank(mode, score) {   // Platz = Anzahl besserer Spieler + 1
+  try {
+    const r = await fetch(SB_URL + '/rest/v1/scores?select=score&mode=eq.' + mode + '&day=eq.' + dayOf(mode) + '&score=gt.' + score + '&limit=1', { headers: { apikey: SB_KEY, Prefer: 'count=exact' } });
+    const n = parseInt((r.headers.get('content-range') || '').split('/')[1], 10);
+    return r.ok && !isNaN(n) ? n + 1 : null;
+  } catch (e) { return null; }
+}
+
 // ---------- Skins (werden mit dem höchsten je erreichten Score freigeschaltet) ----------
 const SKINS = [
   { id: 'comet',   name: 'Comet',   need: 0,   hue: 200 },
@@ -267,6 +309,8 @@ function die(why) {
   const key = bestKey(G.mode), best = +store.get(key, 0);
   G.newBest = G.score > best;
   if (G.newBest) store.set(key, String(G.score));
+  const mode = G.mode, score = G.score;            // Score online eintragen, danach Platz abfragen
+  G.rankP = submitScore(mode, score).then(ok => ok ? fetchRank(mode, score) : null);
   const before = topScore();                       // Skins hängen am höchsten Score aller Modi
   if (G.score > before) {
     store.set('novahop.top', String(G.score));
@@ -543,6 +587,7 @@ function showTitle() {
   $('bestFree').textContent = 'Best ' + store.get(bestKey('free'), 0);
   $('bestDaily').textContent = 'Today · Best ' + store.get(bestKey('daily'), 0);
   updateSkinUI();
+  const nm = store.get('novahop.name', ''); if (document.activeElement !== $('nameIn')) $('nameIn').value = nm;
 }
 function updateSkinUI() {
   refreshSkin();
@@ -571,6 +616,36 @@ function showOver() {
   $('goUnlock').textContent = G.unlocked.length ? '🎉 New skin: ' + G.unlocked.map(s => s.name).join(', ') : '';
   $('goBest').textContent = (G.mode === 'daily' ? 'Daily best ' : 'Best ') + store.get(bestKey(G.mode), 0);
   elOver.classList.add('show');
+  const rk = $('goRank'), g = G; rk.textContent = '';
+  if (G.rankP) {
+    rk.textContent = '…';
+    G.rankP.then(r => { if (G === g) rk.textContent = r ? '🏆 Rank #' + r + (g.mode === 'daily' ? ' today' : ' worldwide') : ''; });
+  }
+}
+
+// ---------- Rangliste anzeigen ----------
+let lbMode = 'free';
+const lbOpen = () => $('lb').classList.contains('show');
+async function openLb(mode) {
+  lbMode = mode; $('lb').classList.add('show');
+  document.querySelector('[data-act=lbfree]').classList.toggle('on', mode === 'free');
+  document.querySelector('[data-act=lbdaily]').classList.toggle('on', mode === 'daily');
+  const ol = $('lbList'); ol.textContent = '';
+  const msg = t => { ol.textContent = ''; const li = document.createElement('li'); li.className = 'msg'; li.textContent = t; ol.appendChild(li); };
+  msg('Loading…');
+  try {
+    const rows = await fetchTop(mode);
+    if (lbMode !== mode) return;
+    if (!rows.length) { msg(mode === 'daily' ? 'No scores yet today - be the first!' : 'No scores yet - be the first!'); return; }
+    ol.textContent = '';
+    const mine = +store.get(bestKey(mode), 0), me = myName();
+    for (const r of rows) {
+      const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('span');
+      a.textContent = r.name; b.textContent = r.score;
+      if (r.name === me && r.score === mine) li.className = 'me';
+      li.append(a, b); ol.appendChild(li);
+    }
+  } catch (e) { if (lbMode === mode) msg('Could not load - are you online?'); }
 }
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 1800); }
 
@@ -586,15 +661,17 @@ async function share() {
 
 function tap() {
   audio();
-  if (!G) return;
+  if (!G || lbOpen()) return;
   if (G.state === 'title') startGame('free');
   else if (G.state === 'play') launch();
   else if (G.state === 'dead' && performance.now() - G.overAt > 450) startGame(G.mode);
 }
 
 // ---------- Eingabe ----------
-addEventListener('pointerdown', e => { if (e.target.closest('button')) return; e.preventDefault(); tap(); }, { passive: false });
+addEventListener('pointerdown', e => { if (e.target.closest('button, input')) return; e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); tap(); }, { passive: false });
+$('nameIn').addEventListener('input', e => { const v = cleanName(e.target.value); store.set('novahop.name', v); });
 addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') { if (e.code === 'Enter') e.target.blur(); return; }   // beim Namen-Tippen kein Spiel-Shortcut
   if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowUp') { e.preventDefault(); if (!e.repeat) tap(); }
   if (e.code === 'KeyM') toggleMute();
 });
@@ -606,6 +683,10 @@ document.addEventListener('click', e => {
   else if (a === 'retry') startGame(G.mode);
   else if (a === 'menu') showTitle();
   else if (a === 'share') share();
+  else if (a === 'lb') openLb(G && G.mode === 'daily' && G.state !== 'title' ? 'daily' : 'free');
+  else if (a === 'lbfree') openLb('free');
+  else if (a === 'lbdaily') openLb('daily');
+  else if (a === 'lbclose') $('lb').classList.remove('show');
   else if (a === 'skinprev') cycleSkin(-1);
   else if (a === 'skinnext') cycleSkin(1);
   b.blur();

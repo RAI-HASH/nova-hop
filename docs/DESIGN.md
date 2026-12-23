@@ -8,7 +8,7 @@
 - [x] Daily Challenge (gleiches Level für alle) -> Vergleichen, jeden Tag wiederkommen
 - [x] Teilen-Button mit kurzem Text-Ergebnis (wie bei Wordle)
 - [x] Läuft ohne Installation im Browser, auch offline (PWA)
-- [ ] Online-Rangliste (braucht Server, z. B. Supabase)
+- [x] Online-Rangliste (Supabase)
 - [x] Skins / Schweif-Farben freischalten
 - [x] Mehrere Welten mit Ansage, generative Musik
 - [x] Welten mit eigener Spielregel (Meteoriten, Schwarze Löcher)

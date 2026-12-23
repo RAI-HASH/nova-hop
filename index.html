@@ -48,6 +48,20 @@
   .skinbox .lbl { font-size: 10px; letter-spacing: 3px; }
   #skinName { font-size: 24px; font-weight: 900; letter-spacing: 1px; pointer-events: none; }
   .btn.round { width: 46px; height: 46px; padding: 0; border-radius: 50%; font-size: 24px; line-height: 1; }
+  #nameIn { font: inherit; font-weight: 700; color: #fff; background: rgba(255,255,255,.08); border: 0; border-radius: 999px;
+    padding: 12px 18px; width: 150px; text-align: center; box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); outline: none; user-select: text; -webkit-user-select: text; font-size: 16px; }
+  #nameIn:focus { box-shadow: inset 0 0 0 2px #8aa4ff; }
+  .card { background: rgba(10,12,30,.92); border-radius: 22px; padding: 18px; width: min(360px, 92vw);
+    display: flex; flex-direction: column; gap: 12px; align-items: center; box-shadow: 0 0 40px rgba(100,120,255,.35), inset 0 0 0 1px rgba(255,255,255,.12); }
+  .tab.on { background: linear-gradient(135deg, #5b7cff, #b05bff); box-shadow: none; }
+  #lbList { list-style: none; margin: 0; padding: 0; width: 100%; min-height: 250px; text-align: left; counter-reset: r; }
+  #lbList li { display: flex; gap: 10px; padding: 7px 10px; border-radius: 10px; font-weight: 700; counter-increment: r; }
+  #lbList li::before { content: counter(r); width: 22px; opacity: .55; text-align: right; }
+  #lbList li span:nth-child(1) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #lbList li.me { background: rgba(120,140,255,.28); }
+  #lbList li.msg { justify-content: center; opacity: .7; counter-increment: none; }
+  #lbList li.msg::before { content: none; }
+  @media (max-height: 720px) { h1 { font-size: clamp(40px, 11vw, 70px); } .btn { padding: 12px 28px; } .layer { gap: 9px; } .tag { margin-bottom: 6px; } }
   #mute { position: fixed; top: calc(12px + var(--pad)); right: 12px; width: 44px; height: 44px; border-radius: 50%;
     border: 0; background: rgba(255,255,255,.1); color: #fff; font-size: 20px; cursor: pointer; z-index: 5; }
   #toast { position: fixed; bottom: 12%; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.75);
@@ -71,6 +85,10 @@
     <button class="btn ghost round" data-act="skinnext" aria-label="Next skin">›</button>
   </div>
   <div class="lbl" id="skinNext"></div>
+  <div class="skin">
+    <input id="nameIn" maxlength="12" placeholder="Your name" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your name for the leaderboard">
+    <button class="btn ghost" data-act="lb">🏆 Ranks</button>
+  </div>
 </div>
 
 <div id="over" class="layer">
@@ -80,12 +98,25 @@
   <div class="lbl" id="goBest">Best 0</div>
   <div class="lbl" id="goWorld"></div>
   <div class="newbest" id="goUnlock" hidden></div>
+  <div class="lbl" id="goRank" style="color:#9ee7ff;letter-spacing:2px"></div>
   <div class="row" style="margin-top:18px">
     <button class="btn" data-act="retry">AGAIN</button>
   </div>
   <div class="row">
     <button class="btn ghost" data-act="share">📤 Share</button>
+    <button class="btn ghost" data-act="lb">🏆 Ranks</button>
     <button class="btn ghost" data-act="menu">Menu</button>
+  </div>
+</div>
+
+<div id="lb" class="layer">
+  <div class="card">
+    <div class="row">
+      <button class="btn ghost tab on" data-act="lbfree">All time</button>
+      <button class="btn ghost tab" data-act="lbdaily">Daily</button>
+    </div>
+    <ol id="lbList"></ol>
+    <button class="btn ghost" data-act="lbclose">Close</button>
   </div>
 </div>
 

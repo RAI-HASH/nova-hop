@@ -19,6 +19,7 @@ Dann im Browser `http://localhost:8765` öffnen. Steuerung: Tippen / Klicken / L
 - **6 Skins** (Schweif-Farben), freigeschaltet über den höchsten Score: Comet, Ember (15), Mint (30), Violet (50), Gold (75), Rainbow (100)
 - **6 Welten** mit Ansage und eigener Farbe: Dawn Drift, Violet Reach, Ember Belt, Toxic Nebula, Deep Void, Nova Core
 - **Hindernisse**: ab Welt 3 Meteoriten, die über den Flugweg schwingen (Timing!), ab Welt 5 Schwarze Löcher, die den Sprung krümmen und bei Berührung töten
+- **Online-Rangliste** (All time + Daily) mit eigenem Namen und Platz-Anzeige nach jeder Runde, Details in `docs/SUPABASE.md`
 - Generative Hintergrundmusik (wird pro Welt schneller), passt zu den Treffer-Tönen
 - Share-Button (Ergebnis als Text mit Emojis)
 - Installierbar als App (PWA) und offline spielbar
