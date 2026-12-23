@@ -1,0 +1,13 @@
+{
+  "name": "Nova Hop",
+  "short_name": "Nova Hop",
+  "description": "One tap. Endless orbit. Hop between planets before they explode.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#05060f",
+  "theme_color": "#05060f",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
