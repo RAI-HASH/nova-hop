@@ -26,3 +26,16 @@
 ## Ehrlicher Stand
 Das ist ein spielbarer erster Prototyp. Ob ein Spiel viral geht, entscheidet sich an echten
 Spielern, nicht an der Anzahl der Features. Nächster sinnvoller Schritt: andere Leute testen lassen.
+
+## Balance (gemessen, nicht geraten)
+Mit einem Test-Bot, der mit zufälliger Zeit-Abweichung (σ) springt (Debug-Modus, `NH.step` / `NH.launch`), 40–60 Runden je Stufe:
+
+| Spielertyp (σ) | Ø Score | Ø Perfect-Quote |
+|---|---|---|
+| perfekt (0 s) | ~130 | 92 % |
+| sehr gut (0,05 s) | ~80 | 37 % |
+| gut (0,1 s) | ~40 | 21 % |
+| Gelegenheitsspieler (0,2 s) | ~9 | 16 % |
+
+Anpassungen daraus: großzügigere Fang-Toleranz und langsamere Planeten am Anfang (werden später enger/schneller).
+Skin-Schwellen (15/30/50/75/100) passen dazu: Ember nach wenigen Runden, Rainbow nur für sehr gute Spieler.

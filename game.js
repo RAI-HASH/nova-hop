@@ -14,7 +14,7 @@ const DEBUG = location.search.includes('debug');
 const SPEED = 520;        // Fluggeschwindigkeit (Welt-Einheiten / s)
 const QUICK = 1.1;        // Sprung unter dieser Zeit (s) = Combo
 const MAX_FLY = 1.5;      // länger im Leerraum = verloren
-const CATCH_PAD = 10;     // Fang-Toleranz um den Orbit-Ring
+const capturePad = p => lerp(24, 8, Math.min(p.idx / 40, 1));   // Fang-Toleranz um den Orbit-Ring: am Anfang großzügig, später knapp
 const STAR_R = 30;        // Einsammel-Radius für Sterne
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]; // Pentatonik -> klingt immer gut
 const TAU = Math.PI * 2;
@@ -208,7 +208,7 @@ function genPlanet() {
   const p = {
     idx: i, bx, by, x: bx, y: by,
     ring: lerp(62, 42, d) + ringJit * 10,
-    w: lerp(1.9, 3.0, d) * (0.9 + wJit * 0.2),
+    w: lerp(1.6, 3.0, d) * (0.9 + wJit * 0.2),
     moving, amp: moving ? amp : 0, f, ph, mx: Math.cos(ax), my: Math.sin(ax),
     fuse: null, fuseMax: 1, hue: (200 + i * 23) % 360, pulse: 0, boom: false,
   };
@@ -237,7 +237,7 @@ function newGame(mode) {
   G = {
     mode, rng: mulberry32(seed), planets: [], stars: [], hazards: [], parts: [], texts: [],
     count: 0, lastGen: null, lean: 0, score: 0, streak: 0, bestStreak: 0, stars_got: 0,
-    time: 0, state: 'play', deadT: 0, scorePop: 0, newBest: false, hint: 1, world: 0, banner: null, unlocked: [],
+    time: 0, state: 'play', deadT: 0, scorePop: 0, newBest: false, hint: 1, world: 0, banner: null, unlocked: [], perfects: 0, flash: 0,
     cam: { x: 0, y: 0 }, P: null,
   };
   genPlanet();
@@ -280,6 +280,9 @@ function launch() {
 
 function capture(p) {
   const P = G.P, rx = P.x - p.x, ry = P.y - p.y;
+  // Perfekt = der Flug zeigte (fast) genau auf die Planetenmitte (Abweichung unter ~7°)
+  const aimErr = Math.acos(clamp(-(rx * P.vx + ry * P.vy) / ((Math.hypot(rx, ry) || 1) * (Math.hypot(P.vx, P.vy) || 1)), -1, 1));
+  const perfect = aimErr < 0.12 && p.idx > P.maxIdx && G.state === 'play';
   P.dir = (rx * P.vy - ry * P.vx) >= 0 ? 1 : -1;    // Drehrichtung = so, dass es flüssig weiterläuft
   P.a = Math.atan2(ry, rx); P.r = Math.hypot(rx, ry);
   P.flying = false; P.cur = p; P.orbitT = 0; P.tick = 0; p.pulse = 1;
@@ -294,6 +297,13 @@ function capture(p) {
     const n = G.streak;
     tone(noteHz(n), 0.28, 'triangle', 0.2); tone(noteHz(n) * 2, 0.18, 'sine', 0.06);
     burst(p.x, p.y, p.hue, 14 + n * 3, 220 + n * 25); buzz(15);
+    if (n >= 3) shake = Math.max(shake, 3);
+    if (perfect) {
+      G.perfects++; G.flash = 0.35; shake = Math.max(shake, 5);
+      addScore(1, p.x, p.y + 22, 190);
+      floater(p.x, p.y + 78, 'PERFECT', '#9ee7ff', 22);
+      burst(p.x, p.y, 190, 30, 420); tone(noteHz(n + 3) * 2, 0.35, 'sine', 0.14); buzz(25);
+    }
   } else {
     tone(200, 0.1, 'sine', 0.08);
   }
@@ -360,7 +370,7 @@ function updatePlayer(dt) {
     }
     for (const p of G.planets) {
       if (p === P.last && P.ignoreT > 0) continue;
-      if (Math.hypot(P.x - p.x, P.y - p.y) <= p.ring + CATCH_PAD) { capture(p); break; }
+      if (Math.hypot(P.x - p.x, P.y - p.y) <= p.ring + capturePad(p)) { capture(p); break; }
     }
     if (P.flying && P.flyT > MAX_FLY) { if (G.state === 'title') startDemo(); else die('lost'); return; }
   }
@@ -399,6 +409,7 @@ function step(dt) {
   for (const t of G.texts) { t.y -= 40 * tdt; t.l -= tdt; }
   G.texts = G.texts.filter(t => t.l > 0);
   G.scorePop = Math.max(0, G.scorePop - dt * 4);
+  G.flash = Math.max(0, G.flash - dt);
   shake = Math.max(0, shake - dt * 40);
   const k = 1 - Math.exp(-dt * 5);
   if (!P.dead) { G.cam.x += (P.x * 0.35 - G.cam.x) * k; G.cam.y += (P.y - G.cam.y) * k; }
@@ -546,6 +557,7 @@ function draw() {
   }
   ctx.globalAlpha = 1;
   ctx.restore();
+  if (G.flash > 0) { ctx.fillStyle = 'rgba(190,230,255,' + (G.flash * 0.4) + ')'; ctx.fillRect(0, 0, W, H); }
 
   // HUD
   if (G.state === 'play' || G.state === 'dying') {
@@ -572,7 +584,8 @@ function draw() {
     if (G.hint && G.state === 'play') {
       ctx.fillStyle = '#fff'; ctx.globalAlpha = 0.55 + 0.4 * Math.sin(G.time * 5);
       ctx.font = '800 22px system-ui,sans-serif'; ctx.fillText('TAP TO JUMP', W / 2, H - 70);
-      ctx.globalAlpha = 0.6; ctx.font = '600 14px system-ui,sans-serif'; ctx.fillText('release when the dotted line points at the next planet', W / 2, H - 44);
+      ctx.globalAlpha = 0.6; ctx.font = '600 14px system-ui,sans-serif'; ctx.fillText('jump when the dotted line points at the next planet', W / 2, H - 44);
+      ctx.fillText('aim at the middle for a PERFECT bonus', W / 2, H - 24);
       ctx.globalAlpha = 1;
     }
   }
@@ -652,11 +665,12 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add
 async function share() {
   const bars = Math.min(10, Math.ceil(G.score / 5));
   const txt = 'NOVA HOP ' + (G.mode === 'daily' ? '📅 Daily ' + todayStr() : '🌌') + '\n' +
-    '⭐ ' + G.score + (G.bestStreak >= 2 ? '   🔥 x' + G.bestStreak : '') + '   🌍 ' + WORLDS[G.world].name + '\n' +
+    '⭐ ' + G.score + (G.bestStreak >= 2 ? '   🔥 x' + G.bestStreak : '') + (G.perfects ? '   ✨ ' + G.perfects : '') + '   🌍 ' + WORLDS[G.world].name + '\n' +
     '🟦'.repeat(bars) + '⬛'.repeat(10 - bars) + '\nCan you beat me?';
-  if (navigator.share) { try { await navigator.share({ text: txt }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(txt); toast('Copied! Paste it anywhere'); }
-  catch (e) { window.prompt('Copy your result:', txt); }
+  const url = 'https://rai-hash.github.io/nova-hop/';
+  if (navigator.share) { try { await navigator.share({ text: txt, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(txt + '\n' + url); toast('Copied! Paste it anywhere'); }
+  catch (e) { window.prompt('Copy your result:', txt + '\n' + url); }
 }
 
 function tap() {
@@ -706,7 +720,7 @@ function frame(now) {
 showTitle();
 requestAnimationFrame(frame);
 
-if (DEBUG) window.NH = { get G() { return G; }, tap, startGame, auto: false };
+if (DEBUG) window.NH = { get G() { return G; }, tap, startGame, step, launch, auto: false };
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !['localhost', '127.0.0.1'].includes(location.hostname)) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
