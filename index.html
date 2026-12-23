@@ -79,6 +79,7 @@
   #lbList li.msg { justify-content: center; opacity: .7; counter-increment: none; }
   #lbList li.msg::before { content: none; }
   @media (max-height: 720px) { h1 { font-size: clamp(40px, 11vw, 70px); } .btn { padding: 12px 28px; } .layer { gap: 9px; } .tag { margin-bottom: 6px; } }
+  .plink { font-size: 11px; color: rgba(255,255,255,.4); text-decoration: none; padding: 4px 10px; }
   #mute { position: fixed; top: calc(12px + var(--pad)); right: 12px; width: 44px; height: 44px; border-radius: 50%;
     border: 0; background: rgba(255,255,255,.1); color: #fff; font-size: 20px; cursor: pointer; z-index: 5; }
   #toast { position: fixed; bottom: 12%; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.75);
@@ -106,6 +107,7 @@
     <input id="nameIn" maxlength="12" placeholder="Your name" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your name for the leaderboard">
     <button class="btn ghost" data-act="lb">🏆 Ranks</button>
   </div>
+  <a class="plink" href="privacy.html" target="_blank" rel="noopener">Privacy</a>
 </div>
 
 <div id="over" class="layer">

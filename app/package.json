@@ -1,0 +1,17 @@
+{
+  "name": "nova-hop-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Android-Verpackung von Nova Hop (Capacitor)",
+  "scripts": {
+    "sync-web": "bash ../tools/sync-web.sh",
+    "build:debug": "bash ../tools/build-apk.sh debug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.2"
+  }
+}

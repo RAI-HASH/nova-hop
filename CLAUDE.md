@@ -9,3 +9,4 @@ Eigenständiges Spiel-Projekt. **Nicht mit anderen Projekten mischen** (Anzeigen
 - Daily Challenge: Seed = Datum, alle Spieler bekommen dasselbe Level. Die Reihenfolge der `rng()`-Aufrufe in `genPlanet()` nicht ändern, sonst ändern sich alte Levels.
 - Design-Ideen und Plan: `docs/DESIGN.md`.
 - Online: GitHub Pages, Branch `master`, https://rai-hash.github.io/nova-hop/ (aktualisiert sich nach jedem Push automatisch, dauert ca. 1 Minute). Bei Code-Änderungen `CACHE` in `sw.js` hochzählen.
+- Android: `app/` (Capacitor), Build mit `tools/build-apk.sh debug`, JDK + SDK liegen in `~/Android-Tools` (nicht in Git). Details `docs/ANDROID.md`. Keystore/Passwörter nie in Dateien oder Git.
